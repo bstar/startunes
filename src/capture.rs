@@ -92,7 +92,7 @@ impl<R: Read> FrameReader<R> {
     }
 
     /// The next frame, or `None` at a clean end of input.
-    pub fn next(&mut self) -> Result<Option<Frame>> {
+    pub fn read_frame(&mut self) -> Result<Option<Frame>> {
         let mut tag = [0u8; 1];
         match self.inner.read(&mut tag) {
             Ok(0) => return Ok(None),
@@ -126,8 +126,10 @@ impl<R: Read> FrameReader<R> {
                 let mut raw = vec![0u8; n * 4];
                 self.inner.read_exact(&mut raw)?;
                 Ok(Some(Frame::Pcm(
-                    raw.chunks_exact(4)
-                        .map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]]))
+                    raw.as_chunks::<4>()
+                        .0
+                        .iter()
+                        .map(|c| f32::from_le_bytes(*c))
                         .collect(),
                 )))
             }
@@ -246,7 +248,7 @@ impl Drop for Receiver {
 fn pump(input: impl Read, tx: &crossbeam_channel::Sender<Block>) -> Result<Option<String>> {
     let mut r = FrameReader::new(input)?;
     let mut dropped = 0u64;
-    while let Some(frame) = r.next()? {
+    while let Some(frame) = r.read_frame()? {
         let block = match frame {
             Frame::Format(f) => {
                 tracing::info!(target: "startunes::capture", "capture format: {} Hz, {} ch", f.rate, f.channels);
@@ -1155,22 +1157,22 @@ mod tests {
         write_end(&mut b, "bye").unwrap();
         let mut r = FrameReader::new(&b[..]).unwrap();
         assert_eq!(
-            r.next().unwrap(),
+            r.read_frame().unwrap(),
             Some(Frame::Format(Format {
                 rate: 96_000,
                 channels: 2
             }))
         );
-        assert_eq!(r.next().unwrap(), Some(Frame::Pcm(pcm)));
-        assert_eq!(r.next().unwrap(), Some(Frame::End("bye".into())));
-        assert_eq!(r.next().unwrap(), None);
+        assert_eq!(r.read_frame().unwrap(), Some(Frame::Pcm(pcm)));
+        assert_eq!(r.read_frame().unwrap(), Some(Frame::End("bye".into())));
+        assert_eq!(r.read_frame().unwrap(), None);
     }
 
     #[test]
     fn sound_before_a_format_is_refused() {
         let mut b = MAGIC.to_vec();
         write_pcm(&mut b, 2, &[0.0, 0.0]).unwrap();
-        assert!(FrameReader::new(&b[..]).unwrap().next().is_err());
+        assert!(FrameReader::new(&b[..]).unwrap().read_frame().is_err());
         assert!(FrameReader::new(&b"nope....."[..]).is_err());
     }
 
