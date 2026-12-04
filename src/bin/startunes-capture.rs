@@ -14,7 +14,9 @@ fn main() {
                 ));
                 startunes::capture::run(std::io::BufWriter::with_capacity(1 << 16, s))
             }),
-        _ => Err(anyhow::anyhow!("usage: startunes-capture --connect <socket>")),
+        _ => Err(anyhow::anyhow!(
+            "usage: startunes-capture --connect <socket>"
+        )),
     };
     if let Err(e) = result {
         startunes::engine::server::log(&format!("capture app: {e:#}"));

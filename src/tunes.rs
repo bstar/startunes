@@ -710,8 +710,9 @@ impl Tunes {
             match (&listed, music_app_playlist(&item)) {
                 (Ok(rows), Some(_)) if !rows.is_empty() => listed,
                 (_, Some(name)) => {
-                    let tracks: Vec<TrackRef> =
-                        engine.call_as(Request::PlaylistTracks { name: name.to_string() })?;
+                    let tracks: Vec<TrackRef> = engine.call_as(Request::PlaylistTracks {
+                        name: name.to_string(),
+                    })?;
                     if tracks.is_empty() {
                         return listed;
                     }

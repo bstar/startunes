@@ -186,14 +186,18 @@ fn run() -> Result<()> {
         Cmd::Airplay { wav } => airplay(wav),
         Cmd::NowArt => {
             let cfg = Config::load()?;
-            let s: startunes::engine::Status =
-                Engine::new(&cfg.engine).call_as(Request::Status)?;
+            let s: startunes::engine::Status = Engine::new(&cfg.engine).call_as(Request::Status)?;
             let t = s.track.context("nothing playing")?;
             println!("playing: {} / {} / {}", t.name, t.artist, t.album);
             let mut client = Client::new(&Credentials::load()?, &cfg.catalog.storefront)?;
             let item = client.match_song(&t.name, &t.artist, &t.album)?;
-            let Some(item) = item else { bail!("no catalog match") };
-            println!("match: {} / {} / {} ({})", item.name, item.artist, item.album, item.year);
+            let Some(item) = item else {
+                bail!("no catalog match")
+            };
+            println!(
+                "match: {} / {} / {} ({})",
+                item.name, item.artist, item.album, item.year
+            );
             let url = item.artwork_url(600).context("match has no artwork")?;
             println!("art: {url}");
             println!("image: {} bytes", client.image(&url)?.len());

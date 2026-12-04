@@ -136,7 +136,9 @@ impl<R: Read> FrameReader<R> {
                 let n = (u32::from_le_bytes(u32b) as usize).min(1 << 16);
                 let mut text = vec![0u8; n];
                 self.inner.read_exact(&mut text)?;
-                Ok(Some(Frame::End(String::from_utf8_lossy(&text).into_owned())))
+                Ok(Some(Frame::End(
+                    String::from_utf8_lossy(&text).into_owned(),
+                )))
             }
             t => bail!("capture stream: unknown frame tag {t:#x}"),
         }
@@ -160,7 +162,11 @@ pub struct Receiver {
 }
 
 impl Receiver {
-    pub fn start(host: &str, executable: &str, ssh_config: Option<&std::path::Path>) -> Result<Self> {
+    pub fn start(
+        host: &str,
+        executable: &str,
+        ssh_config: Option<&std::path::Path>,
+    ) -> Result<Self> {
         let mut cmd = Command::new("ssh");
         cmd.args(["-T", "-o", "BatchMode=yes", "-o", "ServerAliveInterval=15"]);
         // Raw PCM does not compress; skip the work.
@@ -355,11 +361,11 @@ mod mac {
     use anyhow::{bail, Context, Result};
 
     use super::{write_end, write_format, write_pcm, Format, DEVICE, MAGIC};
+    use crate::engine::server::log;
     use std::io::Read;
     use std::os::unix::net::UnixListener;
     use std::path::Path;
     use std::process::Command;
-    use crate::engine::server::log;
 
     type ObjectId = u32;
 
@@ -466,7 +472,14 @@ mod mac {
         let mut v = T::default();
         let mut size = std::mem::size_of::<T>() as u32;
         let st = unsafe {
-            AudioObjectGetPropertyData(obj, a, 0, std::ptr::null(), &mut size, (&mut v as *mut T).cast())
+            AudioObjectGetPropertyData(
+                obj,
+                a,
+                0,
+                std::ptr::null(),
+                &mut size,
+                (&mut v as *mut T).cast(),
+            )
         };
         if st != 0 {
             bail!("CoreAudio property {:#x} of {obj}: status {st}", a.selector);
@@ -486,7 +499,10 @@ mod mac {
             )
         };
         if st != 0 {
-            bail!("setting CoreAudio property {:#x} of {obj}: status {st}", a.selector);
+            bail!(
+                "setting CoreAudio property {:#x} of {obj}: status {st}",
+                a.selector
+            );
         }
         Ok(())
     }
@@ -495,12 +511,22 @@ mod mac {
         let mut size = 0u32;
         let st = unsafe { AudioObjectGetPropertyDataSize(obj, a, 0, std::ptr::null(), &mut size) };
         if st != 0 {
-            bail!("CoreAudio property size {:#x} of {obj}: status {st}", a.selector);
+            bail!(
+                "CoreAudio property size {:#x} of {obj}: status {st}",
+                a.selector
+            );
         }
         // u64 backing keeps the buffer aligned for the structs read from it.
         let mut buf = vec![0u64; (size as usize).div_ceil(8)];
         let st = unsafe {
-            AudioObjectGetPropertyData(obj, a, 0, std::ptr::null(), &mut size, buf.as_mut_ptr().cast())
+            AudioObjectGetPropertyData(
+                obj,
+                a,
+                0,
+                std::ptr::null(),
+                &mut size,
+                buf.as_mut_ptr().cast(),
+            )
         };
         if st != 0 {
             bail!("CoreAudio property {:#x} of {obj}: status {st}", a.selector);
@@ -600,7 +626,9 @@ mod mac {
     /// Where the output the capture replaced is remembered, so a capture that
     /// was killed outright can still be undone.
     fn saved_path() -> Result<PathBuf> {
-        Ok(crate::config::PATHS.log_dir()?.join("capture-previous-output"))
+        Ok(crate::config::PATHS
+            .log_dir()?
+            .join("capture-previous-output"))
     }
 
     fn running_path() -> Result<PathBuf> {
@@ -635,7 +663,9 @@ mod mac {
             bail!("{DEVICE} does not offer {rate} Hz");
         }
         set(dev, &addr(NOMINAL_RATE, GLOBAL), r)?;
-        log(&format!("capture: {DEVICE} {now} Hz -> {rate} Hz for the playing track"));
+        log(&format!(
+            "capture: {DEVICE} {now} Hz -> {rate} Hz for the playing track"
+        ));
         Ok(())
     }
 
@@ -655,7 +685,9 @@ mod mac {
         let result = find_uid(uid).and_then(|d| set(SYSTEM, &addr(DEFAULT_OUTPUT, GLOBAL), d));
         match &result {
             Ok(()) => log(&format!("capture: default output restored to {uid}")),
-            Err(e) => log(&format!("capture: could not restore the default output {uid}: {e:#}")),
+            Err(e) => log(&format!(
+                "capture: could not restore the default output {uid}: {e:#}"
+            )),
         }
         let _ = std::fs::remove_file(&path);
         result
@@ -708,7 +740,11 @@ mod mac {
             }
         } else if buffers.len() == channels && buffers.iter().all(|b| b.channels == 1) {
             // One buffer per channel: interleave.
-            let n = buffers.iter().map(|b| b.bytes as usize / 4).min().unwrap_or(0);
+            let n = buffers
+                .iter()
+                .map(|b| b.bytes as usize / 4)
+                .min()
+                .unwrap_or(0);
             if inbox.samples.len() + n * channels <= INBOX_MAX {
                 let planes: Vec<&[f32]> = buffers
                     .iter()
@@ -860,7 +896,10 @@ mod mac {
             .status()
             .context("running open")?;
         if !st.success() {
-            bail!("could not open {} (is anyone logged in on the Mac's screen?)", app.display());
+            bail!(
+                "could not open {} (is anyone logged in on the Mac's screen?)",
+                app.display()
+            );
         }
         listener.set_nonblocking(true)?;
         let started = Instant::now();
@@ -899,9 +938,18 @@ mod mac {
 
     pub fn run(mut out: impl Write + Send + 'static) -> Result<()> {
         unsafe {
-            libc::signal(libc::SIGTERM, on_signal as extern "C" fn(libc::c_int) as libc::sighandler_t);
-            libc::signal(libc::SIGHUP, on_signal as extern "C" fn(libc::c_int) as libc::sighandler_t);
-            libc::signal(libc::SIGINT, on_signal as extern "C" fn(libc::c_int) as libc::sighandler_t);
+            libc::signal(
+                libc::SIGTERM,
+                on_signal as extern "C" fn(libc::c_int) as libc::sighandler_t,
+            );
+            libc::signal(
+                libc::SIGHUP,
+                on_signal as extern "C" fn(libc::c_int) as libc::sighandler_t,
+            );
+            libc::signal(
+                libc::SIGINT,
+                on_signal as extern "C" fn(libc::c_int) as libc::sighandler_t,
+            );
         }
         let dev = find(DEVICE)?;
         let channels = input_channels(dev)?;
@@ -937,7 +985,12 @@ mod mac {
         }));
         let mut id: *mut c_void = std::ptr::null_mut();
         let st = unsafe {
-            AudioDeviceCreateIOProcID(dev, io_proc, shared as *const Shared as *mut c_void, &mut id)
+            AudioDeviceCreateIOProcID(
+                dev,
+                io_proc,
+                shared as *const Shared as *mut c_void,
+                &mut id,
+            )
         };
         if st != 0 {
             finish();
@@ -1036,7 +1089,9 @@ mod mac {
                 chunk.extend(inbox.samples.drain(..whole));
                 if inbox.overflowed != last_overflow {
                     last_overflow = inbox.overflowed;
-                    log(&format!("capture: {last_overflow} HAL buffers dropped, the reader is behind"));
+                    log(&format!(
+                        "capture: {last_overflow} HAL buffers dropped, the reader is behind"
+                    ));
                 }
             }
             if checked.elapsed() >= Duration::from_millis(200) {
@@ -1087,14 +1142,24 @@ mod tests {
     #[test]
     fn frames_round_trip() {
         let mut b = MAGIC.to_vec();
-        write_format(&mut b, Format { rate: 96_000, channels: 2 }).unwrap();
+        write_format(
+            &mut b,
+            Format {
+                rate: 96_000,
+                channels: 2,
+            },
+        )
+        .unwrap();
         let pcm = vec![0.5f32, -0.25, 1.0 / 8_388_608.0, -1.0];
         write_pcm(&mut b, 2, &pcm).unwrap();
         write_end(&mut b, "bye").unwrap();
         let mut r = FrameReader::new(&b[..]).unwrap();
         assert_eq!(
             r.next().unwrap(),
-            Some(Frame::Format(Format { rate: 96_000, channels: 2 }))
+            Some(Frame::Format(Format {
+                rate: 96_000,
+                channels: 2
+            }))
         );
         assert_eq!(r.next().unwrap(), Some(Frame::Pcm(pcm)));
         assert_eq!(r.next().unwrap(), Some(Frame::End("bye".into())));
@@ -1112,7 +1177,14 @@ mod tests {
     #[test]
     fn a_closed_stream_ends_the_receiver_with_its_reason() {
         let mut b = MAGIC.to_vec();
-        write_format(&mut b, Format { rate: 44_100, channels: 2 }).unwrap();
+        write_format(
+            &mut b,
+            Format {
+                rate: 44_100,
+                channels: 2,
+            },
+        )
+        .unwrap();
         write_pcm(&mut b, 2, &[0.1, 0.2]).unwrap();
         write_end(&mut b, "no device").unwrap();
         let (tx, rx) = bounded(8);

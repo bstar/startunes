@@ -99,7 +99,11 @@ pub fn log(line: &str) {
     if std::fs::metadata(&path).is_ok_and(|m| m.len() > 4 << 20) {
         let _ = std::fs::rename(&path, dir.join("helper.log.1"));
     }
-    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(&path) {
+    if let Ok(mut f) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&path)
+    {
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map(|d| d.as_secs())
