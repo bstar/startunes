@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>STAR/TUNES sign-in</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center;
+         background: #0d0f14; color: #d8dee9; font: 15px/1.5 ui-monospace, Menlo, monospace; }
+  main { width: min(30rem, 90vw); border: 3px double #4c566a; padding: 1.5rem 2rem; }
+  h1 { font-size: 1rem; letter-spacing: .4em; margin: 0 0 1rem; color: #eceff4; }
+  button { font: inherit; background: #88c0d0; color: #0d0f14; border: 0; padding: .6rem 1.2rem; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
+  #status { margin-top: 1rem; min-height: 3em; color: #a3be8c; }
+  #status.error { color: #bf616a; }
+</style>
+<script src="https://js-cdn.music.apple.com/musickit/v3/musickit.js" data-web-components async></script>
+</head>
+<body>
+<main>
+  <h1>S T A R / T U N E S</h1>
+  <p>Sign in with your Apple Account so STAR/TUNES can read and manage your Apple Music library.
+     The token is sent only to the startunes process on this machine.</p>
+  <button id="go" disabled>Sign in to Apple Music</button>
+  <div id="status">Loading MusicKit…</div>
+</main>
+<script>
+  const developerToken = __DEVELOPER_TOKEN__;
+  const statusEl = document.getElementById('status');
+  const go = document.getElementById('go');
+  const say = (text, error) => { statusEl.textContent = text; statusEl.className = error ? 'error' : ''; };
+
+  document.addEventListener('musickitloaded', async () => {
+    try {
+      await MusicKit.configure({ developerToken, app: { name: 'STAR/TUNES', build: '1' } });
+      go.disabled = false;
+      say('Ready.');
+    } catch (e) {
+      say('MusicKit refused the developer token: ' + e, true);
+    }
+  });
+
+  go.addEventListener('click', async () => {
+    go.disabled = true;
+    say('Waiting for Apple…');
+    try {
+      const token = await MusicKit.getInstance().authorize();
+      if (!token) throw new Error('no token returned');
+      const r = await fetch('token', { method: 'POST', body: token });
+      if (!r.ok) throw new Error('startunes rejected the token');
+      say('Signed in. You can close this tab.');
+    } catch (e) {
+      go.disabled = false;
+      say('Sign-in failed: ' + e, true);
+    }
+  });
+</script>
+</body>
+</html>

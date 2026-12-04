@@ -1,0 +1,72 @@
+[package]
+name = "startunes"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.90"
+description = "Apple Music for STAR/AMP: catalog and library panels, native Music.app playback over SSH, and an AirPlay live source"
+license = "MIT"
+readme = "README.md"
+repository = "https://github.com/bstar/startunes"
+keywords = ["music", "apple-music", "tui", "staramp", "airplay"]
+categories = ["multimedia::audio", "command-line-utilities"]
+
+[lib]
+name = "startunes"
+path = "src/lib.rs"
+
+[[bin]]
+name = "startunes"
+path = "src/bin/startunes.rs"
+
+[[bin]]
+name = "startunes-capture"
+path = "src/bin/startunes-capture.rs"
+
+[dependencies]
+# The same CORE pin as STAR/AMP, so the panels here are drawn with the same
+# `ratatui` types STAR/AMP mounts them with: two pins would be two copies of
+# ratatui, and a widget from one does not fit a signature from the other.
+# `net` is the shared HTTP agent; pictures are not drawn here.
+starcore = { git = "https://github.com/bstar/starcore", tag = "v0.25.4", version = "0.25", default-features = false, features = [
+    "net",
+] }
+
+anyhow = "1"
+thiserror = "2"
+clap = { version = "4", features = ["derive"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "0.9"
+# Named as well as reached through starcore for the `json` feature; Cargo
+# unifies the two into one copy.
+ureq = { version = "3", features = ["json"] }
+url = "2"
+base64 = "0.22"
+crossbeam-channel = "0.5"
+tracing = "0.1"
+unicode-width = "0.2"
+libc = "0.2"
+
+# The developer token is an ES256 JWT signed with the MusicKit key Apple
+# issues as a PKCS#8 `.p8` file. Signing only; nothing here verifies tokens.
+p256 = { version = "0.13", default-features = false, features = [
+    "ecdsa",
+    "pkcs8",
+    "pem",
+    "std",
+] }
+
+[dev-dependencies]
+tempfile = "3"
+
+# The same Crossterm parser fix STAR/AMP pins, so that a build linking both
+# crates resolves to one copy of crossterm.
+[patch.crates-io]
+crossterm = { git = "https://github.com/crossterm-rs/crossterm", rev = "d4e9929f9a1c4adf91505d54f8527c817ae504cd" }
+
+[profile.release]
+overflow-checks = true
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = true
