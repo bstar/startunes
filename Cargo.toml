@@ -1,6 +1,6 @@
 [package]
 name = "startunes"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 rust-version = "1.90"
 description = "Apple Music for STAR/AMP: catalog and library panels, native Music.app playback over SSH, and an AirPlay live source"
@@ -49,7 +49,7 @@ libc = "0.2"
 
 # The developer token is an ES256 JWT signed with the MusicKit key Apple
 # issues as a PKCS#8 `.p8` file. Signing only; nothing here verifies tokens.
-p256 = { version = "0.13", default-features = false, features = [
+p256 = { version = "0.14", default-features = false, features = [
     "ecdsa",
     "pkcs8",
     "pem",
