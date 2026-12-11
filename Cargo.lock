@@ -2091,8 +2091,8 @@ dependencies = [
 
 [[package]]
 name = "starcore"
-version = "0.25.4"
-source = "git+https://github.com/bstar/starcore?tag=v0.25.4#f80985cb2ad9f3ff093b3bcd19a72a699801e8db"
+version = "0.27.0"
+source = "git+https://github.com/bstar/starcore?rev=dfb56210dadce0db1f998a2c7e07e45ea44d7500#dfb56210dadce0db1f998a2c7e07e45ea44d7500"
 dependencies = [
  "anyhow",
  "crossterm",
